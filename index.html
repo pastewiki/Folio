@@ -74,7 +74,10 @@ h1{font-size:clamp(28px,4.2vw,40px);line-height:1.05;margin:0 0 6px;font-weight:
 .row.four{grid-template-columns:repeat(4,minmax(0,1fr));margin:0}
 .row.four .btn{padding:6px 4px;font-size:15px}
 .err{color:#c0392b;font-weight:600;margin:0;min-height:0}.err:empty{display:none}
-.editing .board{outline-color:#2f6fd6}
+.editing .board{outline-color:#2f6fd6;touch-action:none}
+.pal button[data-t=m]{grid-column:1/-1;aspect-ratio:auto;font:600 16px/1.2 Archivo,sans-serif;padding:10px}
+.ghost{position:fixed;z-index:50;pointer-events:none;transform:translate(-50%,-60%);line-height:1;filter:drop-shadow(0 6px 8px #0006)}
+.ghost .pc{font-size:1em}
 .seg.modes{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:12px}
 .seg.modes button{font-weight:600;line-height:1.2}
 #helpNote:empty{display:none}
@@ -105,7 +108,7 @@ h1{font-size:clamp(28px,4.2vw,40px);line-height:1.05;margin:0 0 6px;font-weight:
 <div class="bar"><span id="status" aria-live="polite">Your move</span><span id="cap" class="cap"></span></div>
 <p id="helpNote" class="note"></p>
 <div id="editor" class="editor" hidden>
-<p class="note">Pick a piece, then tap squares to place it. Tap the same piece again to remove it, or use the eraser.</p>
+<p class="note">Move: tap a piece then a square, or drag it. Drag off the board to remove. To add pieces, pick one below and tap squares.</p>
 <div id="pal" class="pal"></div>
 <div class="seg two" id="eturn"><button data-t="w">White to move</button><button data-t="b">Black to move</button></div>
 <div class="row four"><button id="eClear" class="btn">Clear</button><button id="eStart" class="btn">Start pos.</button><button id="eCancel" class="btn">Cancel</button><button id="eDone" class="btn primary">Done</button></div>
@@ -254,7 +257,7 @@ const {Pos,sqName,lower,isW}=ENG;
 const GL={k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
 const LV=[['Beginner','≈ 600–800'],['Casual','≈ 900–1100'],['Intermediate','≈ 1200–1400'],['Club','≈ 1500–1700'],['Strong','≈ 1900+']];
 const START='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
-let edit=false,eb=[],etool='Q',eTurn='w',startFen=START;
+let edit=false,eb=[],esel=-1,skipClick=false,etool='m',eTurn='w',startFen=START;
 let G,moves,keys,pw=true,side='w',level=2,flip=false,sel=-1,thinking=false,reqId=0,over='',hint=null,hintS='',anim=-1,pending=null,mode='play';
 const glyph=p=>`<span class="pc ${isW(p)?'pw':'pb'}${''}">${GL[lower(p)]}︎</span>`;
 const uci=m=>sqName(m.f)+sqName(m.t)+(m.pr?lower(m.pr):'');
@@ -301,7 +304,7 @@ function engineMove(){thinking=true;render();const t0=Date.now();
   setTimeout(()=>{if(id!==reqId)return;thinking=false;if(m)play(m);else render()},Math.max(0,500-(Date.now()-t0)))})}
 
 // ---- position editor ----
-const PAL=['K','Q','R','B','N','P','x','k','q','r','b','n','p','x2'];
+const PAL=['m','K','Q','R','B','N','P','x','k','q','r','b','n','p','x2'];
 function editFen(){let s='';for(let r=0;r<8;r++){let e=0;for(let c=0;c<8;c++){const p=eb[r*16+c];if(p){if(e){s+=e;e=0}s+=p}else e++}if(e)s+=e;if(r<7)s+='/'}
  const c=(eb[116]=='K'&&eb[119]=='R'?'K':'')+(eb[116]=='K'&&eb[112]=='R'?'Q':'')+(eb[4]=='k'&&eb[7]=='r'?'k':'')+(eb[4]=='k'&&eb[0]=='r'?'q':'');
  return s+' '+eTurn+' '+(c||'-')+' - 0 1'}
@@ -311,7 +314,7 @@ function editCheck(){const n=p=>eb.filter(x=>x==p).length;
  if(n('P')>8||n('p')>8)return'A side can’t have more than 8 pawns.';
  const p=new Pos(editFen());if(p.inCheck(!p.w))return`${p.w?'Black':'White'} is in check but it’s ${p.w?'White':'Black'}’s turn. Change who moves.`;
  return''}
-function openEdit(){cancel();edit=true;eb=G.b.slice();eTurn=G.w?'w':'b';sel=-1;hint=null;hintS='';$('eErr').textContent='';render();$('editor').scrollIntoView({block:'nearest',behavior:'smooth'})}
+function openEdit(){cancel();edit=true;eb=G.b.slice();etool='m';esel=-1;eTurn=G.w?'w':'b';sel=-1;hint=null;hintS='';$('eErr').textContent='';render();$('editor').scrollIntoView({block:'nearest',behavior:'smooth'})}
 function closeEdit(){edit=false;$('eErr').textContent='';render();next()}
 
 function render(){
@@ -320,7 +323,7 @@ function render(){
  const last=!edit&&moves.length?moves[moves.length-1].m:null,ck=!edit&&G.inCheck(G.w)?(G.w?G.kw:G.kb):-1;let h='';
  for(let i=0;i<64;i++){const r=white?i>>3:7-(i>>3),c=white?i&7:7-(i&7),s=r*16+c,p=B[s],light=(r+c)%2==0;
   const isT=tg.some(m=>m.t==s||(m.k&&s==(m.k==1?m.f+3:m.f-4)));let cl='sq '+(light?'l':'d');
-  if(last&&(s==last.f||s==last.t))cl+=' last';if(s==sel)cl+=' sel';if(s==ck)cl+=' chk';if(!edit&&hint&&(s==hint.f||s==hint.t))cl+=' hint';
+  if(last&&(s==last.f||s==last.t))cl+=' last';if(s==(edit?esel:sel))cl+=' sel';if(s==ck)cl+=' chk';if(!edit&&hint&&(s==hint.f||s==hint.t))cl+=' hint';
   if(isT)cl+=p||(G.ep==s&&lower(G.b[sel]||'')=='p')?' ring':' dot';
   let pc=p?glyph(p):'';if(p&&s==anim)pc=pc.replace('class="pc','class="pop pc');
   const co=((i>>3)==7?`<span class="co f">${'abcdefgh'[c]}</span>`:'')+((i&7)==0?`<span class="co r">${8-r}</span>`:'');
@@ -334,7 +337,7 @@ function render(){
  $('helpNote').textContent=mode=='help'&&!edit?`Make your move as ${pw?'White':'Black'} here and in the other game. Then copy the other computer's reply onto this board. The best move appears outlined in blue. If the boards don't match, use Set up position to fix it.`:'';
  for(const b of $('mode').children)b.setAttribute('aria-pressed',b.dataset.m==mode);
  $('levelsSec').hidden=mode=='help';
- if(edit){$('pal').innerHTML=PAL.map(t=>`<button data-t="${t}" aria-pressed="${t==etool||(t=='x2'&&etool=='x')}" aria-label="${t[0]=='x'?'Eraser':(isW(t)?'White ':'Black ')+({k:'king',q:'queen',r:'rook',b:'bishop',n:'knight',p:'pawn'})[lower(t)]}">${t[0]=='x'?'✕':glyph(t)}</button>`).join('');
+ if(edit){$('pal').innerHTML=PAL.map(t=>`<button data-t="${t}" aria-pressed="${t==etool||(t=='x2'&&etool=='x')}" aria-label="${t=='m'?'Move pieces':t[0]=='x'?'Eraser':(isW(t)?'White ':'Black ')+({k:'king',q:'queen',r:'rook',b:'bishop',n:'knight',p:'pawn'})[lower(t)]}">${t=='m'?'✥ Move pieces (tap or drag)':t[0]=='x'?'✕':glyph(t)}</button>`).join('');
   for(const b of $('eturn').children)b.setAttribute('aria-pressed',b.dataset.t==eTurn)}
  // captured material
  const init={p:8,n:2,b:2,r:2,q:1},cnt={P:0,N:0,B:0,R:0,Q:0,p:0,n:0,b:0,r:0,q:0};for(const p of B)if(p&&cnt[p]!==undefined)cnt[p]++;
@@ -351,7 +354,8 @@ function render(){
  $('editB').disabled=edit;$('new').disabled=edit;
 }
 
-$('board').addEventListener('click',e=>{const b=e.target.closest('.sq');if(!b)return;const s=+b.dataset.s;
+$('board').addEventListener('click',e=>{if(skipClick){skipClick=false;return}const b=e.target.closest('.sq');if(!b)return;const s=+b.dataset.s;
+ if(edit&&etool=='m'){if(esel<0){if(eb[s])esel=s}else if(s==esel)esel=-1;else{eb[s]=eb[esel];eb[esel]='';esel=-1}$('eErr').textContent='';render();return}
  if(edit){let t=etool[0]=='x'?'':etool;if(t&&eb[s]===t)t='';
   if(t=='K'||t=='k')for(let i=0;i<128;i++)if(eb[i]===t)eb[i]='';
   eb[s]=t;$('eErr').textContent='';render();return}
@@ -362,7 +366,7 @@ $('board').addEventListener('click',e=>{const b=e.target.closest('.sq');if(!b)re
   if(c.length==1){play(c[0]);return}
   if(c.length>1){showPromo(c);return}}
  sel=(p&&isW(p)==G.w&&s!=sel)?s:-1;render()});
-$('pal').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;etool=b.dataset.t=='x2'?'x':b.dataset.t;render()});
+$('pal').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;esel=-1;etool=b.dataset.t=='x2'?'x':b.dataset.t;render()});
 $('eturn').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;eTurn=b.dataset.t;$('eErr').textContent='';render()});
 $('eClear').addEventListener('click',()=>{eb=new Array(128).fill('');$('eErr').textContent='';render()});
 $('eStart').addEventListener('click',()=>{eb=new Pos().b.slice();eTurn='w';$('eErr').textContent='';render()});
@@ -370,6 +374,19 @@ $('eCancel').addEventListener('click',closeEdit);
 $('eDone').addEventListener('click',()=>{const err=editCheck();if(err){$('eErr').textContent=err;return}
  reset(editFen());over=outcome();edit=false;save();render();next()});
 $('editB').addEventListener('click',openEdit);
+// drag pieces in the editor (finger or mouse); dropping off the board removes the piece
+{let d=null;const bd=$('board');
+ bd.addEventListener('pointerdown',e=>{if(!edit)return;const b=e.target.closest('.sq');if(!b||!eb[+b.dataset.s])return;d={s:+b.dataset.s,x:e.clientX,y:e.clientY,id:e.pointerId,g:null,el:b}});
+ window.addEventListener('pointermove',e=>{if(!d||e.pointerId!==d.id)return;
+  if(!d.g){if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<8)return;const w=d.el.getBoundingClientRect().width;
+   d.g=document.createElement('div');d.g.className='ghost';d.g.innerHTML=glyph(eb[d.s]);d.g.style.fontSize=(w*.82)+'px';document.body.appendChild(d.g);
+   const pc=d.el.querySelector('.pc');if(pc)pc.style.opacity='.25'}
+  e.preventDefault();d.g.style.left=e.clientX+'px';d.g.style.top=e.clientY+'px'},{passive:false});
+ const end=e=>{if(!d||e.pointerId!==d.id)return;const was=d;d=null;if(!was.g)return;was.g.remove();skipClick=true;setTimeout(()=>skipClick=false,350);
+  const t=document.elementFromPoint(e.clientX,e.clientY),sq=t&&t.closest&&t.closest('#board .sq');
+  if(sq){const to=+sq.dataset.s;if(to!==was.s){eb[to]=eb[was.s];eb[was.s]=''}}else eb[was.s]='';
+  esel=-1;$('eErr').textContent='';render()};
+ window.addEventListener('pointerup',end);window.addEventListener('pointercancel',e=>{if(d&&d.g)d.g.remove();d=null;render()})}
 $('mode').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dataset.m==mode)return;cancel();mode=b.dataset.m;hint=null;hintS='';sel=-1;save();render();next()});
 function showPromo(c){const box=$('promoBox');box.innerHTML=c.map((m,i)=>`<button data-i="${i}" aria-label="Promote to ${({q:'queen',r:'rook',b:'bishop',n:'knight'})[lower(m.pr)]}">${glyph(m.pr)}</button>`).join('');
  $('promo').hidden=false;box.onclick=e=>{const b=e.target.closest('button');if(!b)return;$('promo').hidden=true;play(c[+b.dataset.i])}}
