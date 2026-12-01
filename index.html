@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Chess at Your Level</title>
+<title>Chess helper</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -90,6 +90,7 @@ h1{font-size:clamp(28px,4.2vw,40px);line-height:1.05;margin:0 0 6px;font-weight:
 .moves li{display:grid;grid-template-columns:2.6em 1fr 1fr;padding:5px 2px;border-bottom:1px solid var(--line)}
 .moves li span:first-child{color:var(--mut)}
 .moves .now{font-weight:800}
+.moves li.empty{display:block}
 .empty{color:var(--mut);font-size:14px;padding:8px 2px}
 @media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}.stage{width:min(100%,620px)}.panel{max-width:620px;width:100%;justify-self:center}}
 @media(prefers-reduced-motion:reduce){.pop,#status.think::after{animation:none}}
@@ -97,12 +98,11 @@ h1{font-size:clamp(28px,4.2vw,40px);line-height:1.05;margin:0 0 6px;font-weight:
 </head>
 <body>
 <header class="top">
-<h1>Chess, at your level</h1>
-<p>An engine tuned to play like a person: it makes believable mistakes at lower levels and gets sharper as you climb. Tap a piece, then tap where it should go.</p>
+<h1>Chess helper</h1>
+<p>Enter the moves for both sides and the engine shows the best move for your side. Tap a piece, then tap where it should go.</p>
 </header>
 <main class="wrap">
 <section class="stage">
-<div class="seg modes" id="mode"><button data-m="play">Play vs this engine</button><button data-m="help">Help me vs another opponent</button></div>
 <div class="frame"><div id="board" class="board" role="grid" aria-label="Chess board"></div>
 <div id="promo" class="promo" hidden><div id="promoBox"></div></div></div>
 <div class="bar"><span id="status" aria-live="polite">Your move</span><span id="cap" class="cap"></span></div>
@@ -116,8 +116,6 @@ h1{font-size:clamp(28px,4.2vw,40px);line-height:1.05;margin:0 0 6px;font-weight:
 </div>
 </section>
 <aside class="panel">
-<section id="levelsSec"><h2>Opponent strength</h2><div id="levels" class="levels"></div>
-<p class="note">Ratings are rough guides. You can change level mid-game.</p></section>
 <section><h2>Play as</h2>
 <div class="seg" id="side"><button data-v="w">White</button><button data-v="b">Black</button><button data-v="r">Random</button></div>
 <button id="new" class="btn primary">Start new game</button>
@@ -227,10 +225,10 @@ function search(pos,d,a,b,ply){
  if(!legal)return inC?-(MATE-ply):0;
  return best}
 // d: depth, t: softmax temperature (cp), bl: chance of an unforced "human" blunder, ms: time cap, x: exact root scores
-const LEVELS=[{d:1,t:120,bl:.15,ms:1500,x:1},{d:2,t:60,bl:.06,ms:2000,x:1},{d:3,t:30,bl:.02,ms:2500,x:1},{d:4,t:12,bl:0,ms:4000,x:1},{d:40,t:0,bl:0,ms:2000,x:0}];
+const LEVELS=[{d:1,t:120,bl:.15,ms:1500,x:1},{d:2,t:60,bl:.06,ms:2000,x:1},{d:3,t:30,bl:.02,ms:2500,x:1},{d:4,t:12,bl:0,ms:2500,x:1},{d:40,t:0,bl:0,ms:1000,x:0}];
 function think(fen,hist,lv,ms){
  let L=Object.assign({},LEVELS[lv]);const pos=new Pos(fen);
- if(lv==4&&pos.full<=6&&!ms)L={d:4,t:8,bl:0,ms:3000,x:1};
+ if(lv==4&&pos.full<=6&&!ms)L={d:4,t:8,bl:0,ms:1500,x:1};
  const legal=pos.legal();if(!legal.length)return null;if(legal.length==1)return legal[0];
  const cnt={};for(const k of hist||[])cnt[k]=(cnt[k]||0)+1;
  if(L.bl&&Math.random()<L.bl){let bm=null,bs=-INF;for(const m of legal){pos.make(m);const s=-pos.eval()+Math.random()*40;pos.unmake(m);if(s>bs){bs=s;bm=m}}return bm}
@@ -238,7 +236,7 @@ function think(fen,hist,lv,ms){
  let sc=legal.map(m=>({m,s:0}));
  for(let d=1;d<=L.d;d++){canStop=d>1;const res=[];let a=-INF;
   for(const x of sc){pos.make(x.m);let s;
-   if(cnt[pos.key()])s=0;else s=-search(pos,d-1,-INF,L.x?INF:-a,1);
+   if(cnt[pos.key()])s=0;else s=-search(pos,d-1,-INF,L.x?(a>-INF?-(a-4*L.t):INF):-a,1);
    pos.unmake(x.m);if(stop)break;res.push({m:x.m,s});if(s>a)a=s}
   if(stop){if(!L.x&&res.length){res.sort((p,q)=>q.s-p.s);sc=[res[0]]}break}
   sc=res.sort((p,q)=>q.s-p.s);if(Math.abs(sc[0].s)>MATE-200)break}
@@ -258,7 +256,7 @@ const GL={k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
 const LV=[['Beginner','≈ 600–800'],['Casual','≈ 900–1100'],['Intermediate','≈ 1200–1400'],['Club','≈ 1500–1700'],['Strong','≈ 1900+']];
 const START='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 let edit=false,eb=[],esel=-1,skipClick=false,etool='m',eTurn='w',startFen=START;
-let G,moves,keys,pw=true,side='w',level=2,flip=false,sel=-1,thinking=false,reqId=0,over='',hint=null,hintS='',anim=-1,pending=null,mode='play';
+let G,moves,keys,pw=true,side='w',level=2,flip=false,sel=-1,thinking=false,reqId=0,over='',hint=null,hintS='',anim=-1,pending=null;const mode='help';
 const glyph=p=>`<span class="pc ${isW(p)?'pw':'pb'}${''}">${GL[lower(p)]}︎</span>`;
 const uci=m=>sqName(m.f)+sqName(m.t)+(m.pr?lower(m.pr):'');
 
@@ -269,12 +267,12 @@ try{const glue='\nonmessage=function(e){var d=e.data,m=null;try{m=ENG.think(d.fe
  worker.onerror=()=>{worker=null;if(pending)runLocal(pending)}}catch(e){worker=null}
 let cb=null,wd=null;
 // Main-thread fallback: shorter think time so the page never freezes long on a phone
-function runLocal(d){setTimeout(()=>{if(d.id!==reqId)return;let m=null;try{m=ENG.think(d.fen,d.keys,d.level,Math.min(d.time||1500,1500))}catch(e){}onEngine({id:d.id,m:m&&{f:m.f,t:m.t,pr:m.pr||''}})},30)}
+function runLocal(d){setTimeout(()=>{if(d.id!==reqId)return;let m=null;try{m=ENG.think(d.fen,d.keys,d.level,Math.min(d.time||1200,1200))}catch(e){}onEngine({id:d.id,m:m&&{f:m.f,t:m.t,pr:m.pr||''}})},30)}
 function ask(lvl,time,f){const d={id:++reqId,fen:G.fen(),keys:keys.slice(),level:lvl,time};cb=f;pending=d;clearTimeout(wd);
  if(worker){try{worker.postMessage(d)}catch(e){worker=null}}
  if(!worker){runLocal(d);return}
  // Watchdog: if the background worker never answers (some in-app viewers block it), switch to the main thread
- wd=setTimeout(()=>{if(pending&&pending.id===d.id){try{worker&&worker.terminate()}catch(e){}worker=null;runLocal(d)}},(time||[1500,2000,2500,4000,3000][lvl])+2500)}
+ wd=setTimeout(()=>{if(pending&&pending.id===d.id){try{worker&&worker.terminate()}catch(e){}worker=null;runLocal(d)}},(time||[1500,2000,2500,2500,1500][lvl])+2500)}
 function onEngine(d){if(d.id!==reqId||!cb)return;clearTimeout(wd);pending=null;const f=cb;cb=null;f(d.m,d.id)}
 function match(r){if(!r)return null;return G.legal().find(m=>m.f==r.f&&m.t==r.t&&(m.pr||'')==(r.pr||''))||null}
 
@@ -298,10 +296,10 @@ function reset(fen){G=new Pos(fen||START);startFen=fen||START;moves=[];keys=[G.k
 const canMove=()=>!edit&&!over&&(mode=='help'||(!thinking&&G.w==pw));
 function next(){if(over||edit)return;if(mode=='play'){if(G.w!=pw)engineMove()}else if(G.w==pw)autoHint()}
 function play(m){if(thinking)cancel();const w=G.w,s=san(m,G.legal());G.make(m);moves.push({m,san:s,w});keys.push(G.key());sel=-1;hint=null;hintS='';anim=m.t;over=outcome();save();render();next()}
-function autoHint(){thinking=true;render();ask(4,2000,(r,id)=>{thinking=false;const m=match(r);hint=m;hintS=m?san(m,G.legal()):'';render()})}
+function autoHint(){thinking=true;render();ask(4,900,(r,id)=>{thinking=false;const m=match(r);hint=m;hintS=m?san(m,G.legal()):'';render()})}
 function engineMove(){thinking=true;render();const t0=Date.now();
  ask(level,null,(r,id)=>{let m=match(r);if(!m){const l=G.legal();m=l[Math.floor(Math.random()*l.length)]}
-  setTimeout(()=>{if(id!==reqId)return;thinking=false;if(m)play(m);else render()},Math.max(0,500-(Date.now()-t0)))})}
+  setTimeout(()=>{if(id!==reqId)return;thinking=false;if(m)play(m);else render()},Math.max(0,150-(Date.now()-t0)))})}
 
 // ---- position editor ----
 const PAL=['m','K','Q','R','B','N','P','x','k','q','r','b','n','p','x2'];
@@ -335,8 +333,6 @@ function render(){
   ?(thinking?'Finding the best move':G.w==pw?(hintS?'Best move: '+hintS:'Your move'):`Now enter ${opp}'s reply`)
   :(thinking?'Thinking':G.w==pw?(hintS?'Hint: '+hintS:G.inCheck(G.w)?'Check — your move':'Your move'):'Waiting'));
  $('helpNote').textContent=mode=='help'&&!edit?`Make your move as ${pw?'White':'Black'} here and in the other game. Then copy the other computer's reply onto this board. The best move appears outlined in blue. If the boards don't match, use Set up position to fix it.`:'';
- for(const b of $('mode').children)b.setAttribute('aria-pressed',b.dataset.m==mode);
- $('levelsSec').hidden=mode=='help';
  if(edit){$('pal').innerHTML=PAL.map(t=>`<button data-t="${t}" aria-pressed="${t==etool||(t=='x2'&&etool=='x')}" aria-label="${t=='m'?'Move pieces':t[0]=='x'?'Eraser':(isW(t)?'White ':'Black ')+({k:'king',q:'queen',r:'rook',b:'bishop',n:'knight',p:'pawn'})[lower(t)]}">${t=='m'?'✥ Move pieces (tap or drag)':t[0]=='x'?'✕':glyph(t)}</button>`).join('');
   for(const b of $('eturn').children)b.setAttribute('aria-pressed',b.dataset.t==eTurn)}
  // captured material
@@ -345,7 +341,6 @@ function render(){
  for(const t of'qrbnp'){const lw=init[t]-cnt[t.toUpperCase()],lb=init[t]-cnt[t];byB+=GL[t].repeat(Math.max(0,lw));byW+=GL[t].repeat(Math.max(0,lb));dif+=(lb-lw)*vv[t]}
  const mine=pw?byW:byB,theirs=pw?byB:byW,adv=pw?dif:-dif;
  $('cap').textContent=(edit||startFen!=START)?'':(mine||theirs)?`You took ${mine||'–'}  ·  Engine took ${theirs||'–'}${adv?`  (${adv>0?'+':''}${adv})`:''}`:'';
- $('levels').innerHTML=LV.map((l,i)=>`<button class="lv" data-l="${i}" aria-pressed="${i==level}"><span>${l[0]}</span><small>${l[1]}</small></button>`).join('');
  for(const b of $('side').children)b.setAttribute('aria-pressed',b.dataset.v==side);
  const f0=new Pos(startFen),plies=(f0.w?[]:[null]).concat(moves);let ml='';
  for(let i=0;i<plies.length;i+=2){const nw=i>=plies.length-2;ml+=`<li class="${nw?'now':''}"><span>${f0.full+i/2}.</span><span>${plies[i]?plies[i].san:'…'}</span><span>${plies[i+1]?plies[i+1].san:''}</span></li>`}
@@ -387,11 +382,9 @@ $('editB').addEventListener('click',openEdit);
   if(sq){const to=+sq.dataset.s;if(to!==was.s){eb[to]=eb[was.s];eb[was.s]=''}}else eb[was.s]='';
   esel=-1;$('eErr').textContent='';render()};
  window.addEventListener('pointerup',end);window.addEventListener('pointercancel',e=>{if(d&&d.g)d.g.remove();d=null;render()})}
-$('mode').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dataset.m==mode)return;cancel();mode=b.dataset.m;hint=null;hintS='';sel=-1;save();render();next()});
 function showPromo(c){const box=$('promoBox');box.innerHTML=c.map((m,i)=>`<button data-i="${i}" aria-label="Promote to ${({q:'queen',r:'rook',b:'bishop',n:'knight'})[lower(m.pr)]}">${glyph(m.pr)}</button>`).join('');
  $('promo').hidden=false;box.onclick=e=>{const b=e.target.closest('button');if(!b)return;$('promo').hidden=true;play(c[+b.dataset.i])}}
 $('promo').addEventListener('click',e=>{if(e.target.id=='promo'){$('promo').hidden=true;sel=-1;render()}});
-$('levels').addEventListener('click',e=>{const b=e.target.closest('.lv');if(!b)return;level=+b.dataset.l;save();render()});
 $('side').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;side=b.dataset.v;save();render()});
 $('new').addEventListener('click',()=>{reset();pw=side=='r'?Math.random()<.5:side=='w';flip=false;save();render();next()});
 $('flip').addEventListener('click',()=>{flip=!flip;render()});
@@ -404,7 +397,7 @@ document.addEventListener('keydown',e=>{if(e.key=='Escape'){$('promo').hidden=tr
 // restore
 reset();
 try{const s=JSON.parse(localStorage.getItem('chess-at-level')||'null');
- if(s){pw=!!s.pw;side=s.side||'w';level=s.level??2;mode=s.mode=='help'?'help':'play';reset(s.fen||START);
+ if(s){pw=!!s.pw;side=s.side||'w';level=s.level??2;reset(s.fen||START);
   for(const u of s.u||[]){const m=G.legal().find(x=>uci(x)==u);if(!m)break;const w=G.w,sn=san(m,G.legal());G.make(m);moves.push({m,san:sn,w});keys.push(G.key())}over=outcome()}}catch(e){reset()}
 render();next();
 }
