@@ -20,11 +20,11 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
-.top{max-width:1120px;margin:0 auto;padding:22px max(4vw,16px) 6px}
+.top{max-width:1120px;margin:0 auto;padding:18px max(4vw,16px) 2px}
 h1{font-size:clamp(28px,4.2vw,40px);line-height:1.05;margin:0 0 6px;font-weight:800;letter-spacing:-.01em;text-wrap:balance}
-.top p{margin:0;color:var(--mut);max-width:62ch}
+.top p{margin:0;color:var(--mut);max-width:62ch;font-size:15px}
 .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(270px,340px);gap:clamp(18px,3vw,36px);max-width:1120px;margin:0 auto;padding:16px max(4vw,16px) 40px;align-items:start}
-.stage{width:min(100%,680px,calc(100svh - 150px));min-width:280px;justify-self:center}
+.stage{width:min(100%,640px,calc(100svh - 270px));min-width:280px;justify-self:center}
 .frame{position:relative;background:linear-gradient(160deg,#4a311c,var(--wal) 60%,#2a1b0f);padding:clamp(6px,1.4vw,14px);border-radius:12px;box-shadow:0 22px 44px -20px #000a,inset 0 1px 0 #7a5634}
 .board{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));aspect-ratio:1;container-type:inline-size;outline:2px solid var(--brass);border-radius:2px;overflow:hidden;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 .sq{appearance:none;border:0;margin:0;padding:0;position:relative;display:grid;place-items:center;cursor:pointer;aspect-ratio:1;font:inherit;color:inherit;-webkit-tap-highlight-color:transparent}
@@ -32,7 +32,10 @@ h1{font-size:clamp(28px,4.2vw,40px);line-height:1.05;margin:0 0 6px;font-weight:
 .l{background:var(--lt)}.d{background:var(--dk)}
 .last{background-image:linear-gradient(#d9a62c80,#d9a62c80)}
 .sel{background-image:linear-gradient(#e0b23cb8,#e0b23cb8)}
-.hint{box-shadow:inset 0 0 0 4px #2f6fd6}
+.hint{box-shadow:inset 0 0 0 3px #2f6fd6b0}
+.bwrap{position:relative}
+.arrow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3;opacity:.82;overflow:visible}
+.arrow[hidden]{display:none}
 .chk{background-image:radial-gradient(circle,#e2402a 0,#e2402acc 30%,#e2402a00 70%)}
 .pc{font-family:Pieces,'Noto Sans Symbols 2','Segoe UI Symbol','Apple Symbols','DejaVu Sans',sans-serif;font-size:10.2cqw;line-height:1;position:relative;z-index:1;pointer-events:none;transform:translateY(.03em)}
 .pw{color:#fffaf0;text-shadow:-1px 0 #24170d,1px 0 #24170d,0 1px #24170d,0 -1px #24170d,0 3px 4px #0005}
@@ -43,8 +46,17 @@ h1{font-size:clamp(28px,4.2vw,40px);line-height:1.05;margin:0 0 6px;font-weight:
 .co{position:absolute;font:600 2.3cqw/1 Archivo,sans-serif;pointer-events:none}
 .l .co{color:var(--dk)}.d .co{color:var(--lt)}
 .co.f{right:5%;bottom:4%}.co.r{left:5%;top:5%}
-.bar{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 14px;margin-top:12px;align-items:baseline}
-#status{font-weight:800;font-size:20px}
+.bar{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 14px;margin-top:8px;align-items:baseline}.bar:has(#cap:empty){display:none}
+.call{display:flex;align-items:center;gap:14px;margin-top:14px;padding:14px 18px;min-height:84px;border-radius:16px;background:var(--card);border:1px solid var(--line);box-shadow:0 10px 24px -18px #0007}
+.call.best{border-color:#2f6fd6;box-shadow:0 0 0 1px #2f6fd6,0 12px 26px -16px #2f6fd6aa}
+.turn{flex:none;width:30px;height:30px;border-radius:50%;border:2px solid var(--ink)}
+.turn.w{background:#fffaf0}.turn.b{background:#20150c;border-color:#7a5634}
+.ctext{display:grid;gap:1px}
+.big{font-size:clamp(34px,8vw,44px);font-weight:800;line-height:1.05;letter-spacing:-.01em;color:#2f6fd6}.big:empty,.sub:empty{display:none}
+:root[data-theme=dark] .big{color:#7fa7f0}@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .big{color:#7fa7f0}}
+.sub{color:var(--mut);font-size:15px}
+#status{font-weight:700;font-size:18px}
+.call.best #status{font-size:14px;font-weight:600;color:var(--mut)}
 #status.think::after{content:'';display:inline-block;width:8px;height:8px;margin-left:8px;border-radius:50%;background:var(--brass);animation:bl 1s infinite}
 @keyframes bl{50%{opacity:.2}}
 .cap{color:var(--mut);font-size:15px;font-family:Pieces,'Noto Sans Symbols 2',Archivo,sans-serif;white-space:nowrap}
@@ -103,9 +115,10 @@ h1{font-size:clamp(28px,4.2vw,40px);line-height:1.05;margin:0 0 6px;font-weight:
 </header>
 <main class="wrap">
 <section class="stage">
-<div class="frame"><div id="board" class="board" role="grid" aria-label="Chess board"></div>
+<div class="frame"><div class="bwrap"><div id="board" class="board" role="grid" aria-label="Chess board"></div><svg id="arrow" class="arrow" viewBox="0 0 8 8" aria-hidden="true"><defs><marker id="ah" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="2.4" markerHeight="2.4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2f6fd6"/></marker></defs><line id="aline" x1="0" y1="0" x2="0" y2="0" stroke="#2f6fd6" stroke-width=".2" stroke-linecap="round" marker-end="url(#ah)"/></svg></div>
 <div id="promo" class="promo" hidden><div id="promoBox"></div></div></div>
-<div class="bar"><span id="status" aria-live="polite">Your move</span><span id="cap" class="cap"></span></div>
+<div class="call" id="call"><span id="turn" class="turn" aria-hidden="true"></span><div class="ctext"><span id="status" aria-live="polite">Your move</span><span id="big" class="big"></span><span id="sub" class="sub"></span></div></div>
+<div class="bar"><span id="cap" class="cap"></span></div>
 <p id="helpNote" class="note"></p>
 <div id="editor" class="editor" hidden>
 <p class="note">Move: tap a piece then a square, or drag it. Drag off the board to remove. To add pieces, pick one below and tap squares.</p>
@@ -327,12 +340,19 @@ function render(){
   const co=((i>>3)==7?`<span class="co f">${'abcdefgh'[c]}</span>`:'')+((i&7)==0?`<span class="co r">${8-r}</span>`:'');
   h+=`<button class="${cl}" data-s="${s}" aria-label="${sqName(s)}${p?' '+(isW(p)?'white ':'black ')+({k:'king',q:'queen',r:'rook',b:'bishop',n:'knight',p:'pawn'})[lower(p)]:''}">${pc}${co}</button>`}
  $('board').innerHTML=h;anim=-1;
+ const showBest=!edit&&!over&&hint&&G.w==pw,ar=$('arrow');ar.hidden=!showBest;
+ if(showBest){const xy=s=>{const r=s>>4,c=s&7;return[(white?c:7-c)+.5,(white?r:7-r)+.5]};const[a,b]=xy(hint.f),[c,d]=xy(hint.t),L=Math.hypot(c-a,d-b),k=(L-.38)/L,l=$('aline');
+  l.setAttribute('x1',a);l.setAttribute('y1',b);l.setAttribute('x2',a+(c-a)*k);l.setAttribute('y2',b+(d-b)*k)}
+ $('call').classList.toggle('best',!!showBest);$('turn').className='turn '+((edit?eTurn=='w':G.w)?'w':'b');
+ const PN={k:'King',q:'Queen',r:'Rook',b:'Bishop',n:'Knight',p:'Pawn'};
+ $('big').textContent=showBest?hintS:'';
+ $('sub').textContent=showBest?(hint.k?(hint.k==1?'Castle kingside':'Castle queenside'):`${PN[lower(hint.p)]} ${sqName(hint.f)} → ${sqName(hint.t)}${hint.pr?' (promote to '+PN[lower(hint.pr)].toLowerCase()+')':''}`):'';
  const st=$('status');st.className=thinking?'think':'';
  const opp=pw?'Black':'White';
  st.textContent=edit?'Setting up position':over||(mode=='help'
-  ?(thinking?'Finding the best move':G.w==pw?(hintS?'Best move: '+hintS:'Your move'):`Now enter ${opp}'s reply`)
+  ?(thinking?'Finding the best move':G.w==pw?(hintS?'Best move for '+(pw?'White':'Black'):'Your move'):`Now enter ${opp}'s reply`)
   :(thinking?'Thinking':G.w==pw?(hintS?'Hint: '+hintS:G.inCheck(G.w)?'Check — your move':'Your move'):'Waiting'));
- $('helpNote').textContent=mode=='help'&&!edit?`Make your move as ${pw?'White':'Black'} here and in the other game. Then copy the other computer's reply onto this board. The best move appears outlined in blue. If the boards don't match, use Set up position to fix it.`:'';
+ $('helpNote').textContent=mode=='help'&&!edit?`Make your move as ${pw?'White':'Black'} here and in the other game. Then copy the other computer's reply onto this board. The best move appears as a blue arrow. If the boards don't match, use Set up position to fix it.`:'';
  if(edit){$('pal').innerHTML=PAL.map(t=>`<button data-t="${t}" aria-pressed="${t==etool||(t=='x2'&&etool=='x')}" aria-label="${t=='m'?'Move pieces':t[0]=='x'?'Eraser':(isW(t)?'White ':'Black ')+({k:'king',q:'queen',r:'rook',b:'bishop',n:'knight',p:'pawn'})[lower(t)]}">${t=='m'?'✥ Move pieces (tap or drag)':t[0]=='x'?'✕':glyph(t)}</button>`).join('');
   for(const b of $('eturn').children)b.setAttribute('aria-pressed',b.dataset.t==eTurn)}
  // captured material
